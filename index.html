@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#291706"><title>Ночник для ТВ</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#291706;color:#fff;font-family:Arial,sans-serif}
+#glow{position:fixed;inset:0;transition:background-color 2s linear;background:#291706}
+#panel{position:fixed;left:50%;bottom:6%;transform:translateX(-50%);width:92%;max-width:760px;padding:20px 24px;border:1px solid rgba(255,255,255,.25);border-radius:24px;background:rgba(12,12,16,.91);box-shadow:0 12px 60px rgba(0,0,0,.4);text-align:center;transition:opacity .4s}
+#panel.hidden{opacity:0;pointer-events:none}h1{font-size:clamp(22px,3vw,34px);margin:0 0 7px;font-weight:600}#info{font-size:clamp(17px,2.2vw,24px);color:#e5d7c3;margin:0 0 15px}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:8px 0}
+button{color:#fff;background:#302d35;border:1px solid #625d6b;border-radius:12px;min-height:48px;padding:11px 16px;font-size:16px;cursor:pointer}button:focus{outline:3px solid #fff;outline-offset:2px;background:#524e5b}button:hover{background:#524e5b}.hint{font-size:15px;line-height:1.55;color:#ccc;margin:15px 0 0}#note{color:#e9dfc9;margin:6px 0 0;font-size:14px}
+@media(min-width:1000px){button{font-size:20px;min-height:60px}.hint{font-size:18px}}
+</style></head>
+<body tabindex="0"><div id="glow" aria-hidden="true"></div><section id="panel" aria-label="Управление ночником"><h1>Ночник для ТВ</h1><p id="info"></p>
+<div class="row"><button id="prev">◀ Цвет</button><button id="next">Цвет ▶</button><button id="down">− Яркость</button><button id="up">+ Яркость</button></div>
+<div class="row"><button id="flow">Переливание: выкл.</button><button id="timer">Таймер: выкл.</button><button id="full">На весь экран</button><button id="hide">Скрыть меню</button></div>
+<p class="hint">Пульт: ← → цвет · ↑ ↓ яркость · OK меню / скрыть · 0 таймер · 1 переливание.</p><p id="note">Таймер затемняет экран, но не выключает телевизор.</p></section>
+<script>
+(function(){
+var modes=[['Тёплый янтарь',[255,164,76]],['Мягкий свет',[255,225,182]],['Красный',[255,57,38]],['Розовый',[255,85,155]],['Фиолетовый',[135,70,255]],['Синий',[45,112,255]],['Бирюза',[30,208,186]],['Зелёный',[95,225,90]],['Белый',[255,255,255]]];
+var i=0,b=18,flow=false,timers=[0,15,30,60,90,120],ti=0,end=0,asleep=false,timeout,flowTick=0;
+var panel=document.getElementById('panel'),glow=document.getElementById('glow');
+function clamp(n,min,max){return Math.max(min,Math.min(max,n))}
+function save(){try{localStorage.setItem('tv-night',JSON.stringify({i:i,b:b,flow:flow}))}catch(e){}}
+try{var s=JSON.parse(localStorage.getItem('tv-night')||'{}');if(typeof s.i==='number')i=clamp(s.i,0,modes.length-1);if(typeof s.b==='number')b=clamp(s.b,5,100);flow=!!s.flow}catch(e){}
+function paint(){var c=modes[i][1],factor=b/100;glow.style.backgroundColor=asleep?'#000':'rgb('+Math.round(c[0]*factor)+','+Math.round(c[1]*factor)+','+Math.round(c[2]*factor)+')';document.getElementById('info').textContent=modes[i][0]+' · Яркость '+b+'%';document.getElementById('flow').textContent='Переливание: '+(flow?'вкл.':'выкл.');document.getElementById('timer').textContent=ti?'Таймер: '+Math.max(0,Math.ceil((end-Date.now())/60000))+' мин':'Таймер: выкл.';document.getElementById('note').textContent='Таймер затемняет экран, но не выключает телевизор.'}
+function hide(){panel.className='hidden';if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
+function show(){panel.className='';clearTimeout(timeout);timeout=setTimeout(hide,6500)}
+function wake(){if(asleep){asleep=false;ti=0;end=0;paint()}}
+function color(dir){wake();i=(i+dir+modes.length)%modes.length;flowTick=Date.now();paint();save();show()}
+function bright(dir){wake();b=clamp(b+dir*5,5,100);paint();save();show()}
+function toggleFlow(){wake();flow=!flow;flowTick=Date.now();paint();save();show()}
+function timer(){wake();ti=(ti+1)%timers.length;end=ti?Date.now()+timers[ti]*60000:0;paint();show()}
+function full(){wake();var el=document.documentElement;try{var f=el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen;if(f){var p=f.call(el);if(p&&p.catch)p.catch(function(){});}}catch(e){}hide()}
+function menu(){if(asleep){wake();show()}else if(panel.className==='hidden')show();else hide()}
+function bind(id,fn){document.getElementById(id).addEventListener('click',function(e){e.stopPropagation();fn()})}
+bind('prev',function(){color(-1)});bind('next',function(){color(1)});bind('down',function(){bright(-1)});bind('up',function(){bright(1)});bind('flow',toggleFlow);bind('timer',timer);bind('full',full);bind('hide',hide);
+document.addEventListener('keydown',function(e){var k=e.key||'',c=e.keyCode;if(k==='ArrowLeft'||c===37){e.preventDefault();color(-1)}else if(k==='ArrowRight'||c===39){e.preventDefault();color(1)}else if(k==='ArrowUp'||c===38){e.preventDefault();bright(1)}else if(k==='ArrowDown'||c===40){e.preventDefault();bright(-1)}else if(k==='Enter'||c===13||k===' '||c===32){e.preventDefault();menu()}else if(k==='0'||c===48){e.preventDefault();timer()}else if(k==='1'||c===49){e.preventDefault();toggleFlow()}else if(k==='f'||k==='F'){full()}else if(k==='Escape'||c===27||c===10009){if(!asleep&&panel.className==='hidden'){show();e.preventDefault()}}});
+glow.addEventListener('click',menu);setInterval(function(){var now=Date.now();if(ti&&now>=end&&!asleep){asleep=true;ti=0;end=0;hide();paint()}else if(!asleep){if(flow&&now-flowTick>=20000){flowTick=now;i=(i+1)%modes.length;paint()}else if(ti){paint()}}},1000);
+paint();show();document.body.focus();
+})();
+</script></body></html>
